@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Glass Showcase · RT-Splatting</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1217;color:#f1f6f6;font:15px "Segoe UI",Arial,sans-serif;--a:#76efd2;--edge:#304049;--quiet:#aec0c9}main{width:min(95vw,158vh,1660px);margin:auto;padding:2vh 0}header,nav,.bar,.control,.line,footer{display:flex;align-items:center;gap:10px}header,footer,.line{justify-content:space-between}header{margin-bottom:1.9vh}h1{font-weight:550;letter-spacing:-.04em;margin:0;font-size:clamp(22px,3.6vh,42px)}.title{display:flex;align-items:center;gap:15px}.logo{color:var(--a);width:40px}.eyebrow,small{font:600 11px "Segoe UI",sans-serif;letter-spacing:.15em;color:var(--a)}button{border:1px solid var(--edge);background:#172129;color:inherit;border-radius:8px;cursor:pointer;font:600 14px "Segoe UI",sans-serif;padding:9px 14px;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}button:hover,button:focus-visible{border-color:var(--a);color:var(--a)}button.active,#play{background:var(--a);color:#0b2620;border-color:var(--a)}svg{width:18px;height:auto;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.stage{display:grid;grid-template-columns:2.05fr 1fr;gap:12px}aside{display:grid;grid-template-rows:1fr 1fr;gap:12px}.shot{position:relative;overflow:hidden;border-radius:12px;background:#020607;display:block;padding:0;border:0;width:100%}.shot.active{outline:2px solid var(--a);outline-offset:2px}.shot img,.shot canvas{width:100%;display:block}.shot img{position:absolute;inset:0;height:100%;object-fit:contain}.tag{position:absolute;top:12px;left:12px;padding:6px 11px;background:#091217de;border-radius:6px;font-size:14px;font-weight:600;color:white;display:flex;align-items:center;gap:8px}.tag:before{content:'';background:var(--a);border-radius:50%;width:8px;height:8px}#spec .tag:before{background:#ffbc79}#tran .tag:before{background:#8ccaff}.expand{position:absolute;bottom:10px;right:10px;color:white;background:#101a20c9;border-radius:6px;padding:5px 7px}
+.control{margin-top:1.7vh;background:#151f27;border:1px solid #273841;padding:1.65vh 1.6%;border-radius:12px;gap:2%}.control strong{font-size:17px}.track{flex:1;display:grid;gap:1px}input{margin:0;accent-color:var(--a);cursor:pointer;width:100%;height:23px;appearance:none;background:transparent;--p:50%}input::-webkit-slider-runnable-track{height:6px;border-radius:8px;background:linear-gradient(to right,var(--a) var(--p),#394b55 var(--p))}input::-webkit-slider-thumb{appearance:none;width:19px;height:19px;border-radius:50%;background:white;border:3px solid var(--a);margin-top:-6.5px;box-shadow:0 1px 8px #0007}output{font-weight:600;font-size:24px;font-variant-numeric:tabular-nums;color:var(--a);min-width:3.1em;text-align:right}.line{font-size:12px;color:var(--quiet)}#play{min-width:98px}.bar{margin:1.7vh 0;gap:14px}.views{flex:1;display:grid;grid-template-columns:repeat(__COUNT__,1fr);gap:4px}.views button{position:relative;display:block;border:0;padding:0;border-radius:4px;background:#000;overflow:hidden}.views img{display:block;width:100%;aspect-ratio:1.1;object-fit:cover;opacity:.68}.views button:hover img,.views button.active img{opacity:1}.views button.active{outline:2px solid var(--a);outline-offset:1px}.views button:nth-child(10),.views button:nth-child(18){box-shadow:-2px 0 #7a8e98}.bar>button{padding:8px}.number{min-width:104px;font-size:13px;font-variant-numeric:tabular-nums}footer{font-size:12px;color:var(--quiet)}#play:hover{background:#affce9}#help{background:none;border:0;color:var(--quiet);padding:0;font-size:12px;text-decoration:underline}dialog{background:#172129;border:1px solid #51616a;border-radius:16px;max-width:min(90vw,540px);color:white;padding:24px;line-height:1.6}dialog::backdrop{background:#000a}h2{margin:0}#info p{color:#ccd8df}
+@media(max-width:850px){main{width:95%}.stage{display:block}aside{display:flex;margin-top:9px}aside button{aspect-ratio:__WIDTH__/__HEIGHT__}header,.control,footer{flex-wrap:wrap}.control{gap:10px}.track{min-width:52%;order:5;flex-basis:100%}.views{display:flex;overflow-x:auto;padding:4px}.views button{min-width:43px}.tag{font-size:12px;top:5px;left:5px}.bar{gap:5px}header{gap:12px}.logo{width:28px}button{padding:7px 9px}.control strong{font-size:14px}output{font-size:18px}#play{margin-left:auto;min-width:70px}.expand{display:none}}
+</style>
+<main>
+<header><div class="title"><svg class="logo" viewBox="0 0 40 44"><path d="M3 12 20 3l17 9-17 9Z" fill="#76efd23a"/><path d="m3 12 0 20 17 9V21m17-9v20l-17 9M3 22l17 9 17-9"/></svg><div><div class="eyebrow">TONGJI UNIVERSITY &nbsp; / &nbsp; RT-SPLATTING</div><h1>__TITLE__</h1></div></div>
+<nav><button id="mix" class="active">Composite</button><button id="photo">Ground truth</button><button id="fs" title="Fullscreen (F)" aria-label="Toggle fullscreen"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button></nav></header>
+<div class="stage"><div class="shot"><canvas width="__WIDTH__" height="__HEIGHT__"></canvas><span class="tag" id="tag">Loading…</span></div>
+<aside><button class="shot" id="spec"><img alt=""><span class="tag">Reflection</span><span class="expand">⤢</span></button>
+<button class="shot" id="tran"><img alt=""><span class="tag">Transmission</span><span class="expand">⤢</span></button></aside></div>
+<div class="control"><label for="slider"><strong>Reflection strength</strong></label>
+<div class="track"><input id="slider" type="range" min="0" max="200" value="100"><div class="line"><span>0% · Off</span><span>100% · Original</span><span>200% · Boost</span></div></div>
+<output for="slider">100%</output><button id="play">▶ &nbsp; Auto</button><button id="reset">Reset</button></div>
+<div class="bar"><div class="number"><small id="height"></small><br><span id="count"></span></div><button id="prev" aria-label="Previous view">❮</button><div class="views"></div><button id="next" aria-label="Next view">❯</button></div>
+<footer><span>__COUNT__ held-out views &nbsp; / &nbsp; 61,000 iterations &nbsp; / &nbsp; Offline layer preview</span><button id="help">How it works &amp; shortcuts</button></footer>
+</main>
+<dialog id="info"><h2>Inside the glass</h2><p>The two smaller panels show the raw reflection and transmission images exported by RT-Splatting. Select either one to enlarge it.</p><p>At 100%, the main panel shows the saved render. The slider adds or subtracts the reflection image weighted by the predicted reflectance at each pixel. At 0%, attenuation and scattering remain, so the image can differ from the raw transmission.</p><p>This is an approximate edit of 8-bit images. Bright areas may clip. The slider changes the composite only.</p><p>← / → &nbsp; Change view &nbsp; · &nbsp; F &nbsp; Fullscreen<br>1 &nbsp; Composite &nbsp; · &nbsp; 2 &nbsp; Reflection &nbsp; · &nbsp; 3 &nbsp; Transmission<br>4 &nbsp; Ground truth &nbsp; · &nbsp; A &nbsp; Auto &nbsp; · &nbsp; R &nbsp; Reset</p><button onclick="this.closest('dialog').close()">Close</button></dialog>
+<script>
+const data=/*DATA*/, $=s=>document.querySelector(s),ctx=$('canvas').getContext('2d',{willReadFrequently:true}),range=$('#slider'),labels={mix:'Composite',spec:'Reflection',tran:'Transmission',photo:'Ground truth'}
+let index=16,mode='mix',images,base,delta,buffer,animation=0,serial=0
+function draw(){
+ if(!images)return
+ const v=+range.value
+ $('output').textContent=v+'%';range.style.setProperty('--p',v/2+'%')
+ for(const k in labels)$('#'+k).classList.toggle('active',mode===k)
+ $('#tag').textContent=mode==='mix'?(v===100?'RT-Splatting':v===0?'Reflection off':'Composite · '+v+'%'):labels[mode]
+ if(mode!=='mix')return ctx.drawImage(images[mode],0,0)
+ if(v===100)return ctx.drawImage(images.full,0,0)
+ const mult=(v-100)/100,b=buffer.data
+ for(let i=0;i<b.length;i+=4){b[i]=base[i]+mult*delta[i];b[i+1]=base[i+1]+mult*delta[i+1];b[i+2]=base[i+2]+mult*delta[i+2]}
+ ctx.putImageData(buffer,0,0)
+}
+function pixels(img){ctx.drawImage(img,0,0);return ctx.getImageData(0,0,__WIDTH__,__HEIGHT__)}
+async function select(n){
+ stop();index=(n+data.length)%data.length;const id=++serial,d=data[index],loaded={}
+ await Promise.all(['full','photo','spec','tran','weight'].map(async k=>{const img=new Image;img.src=d[k];await img.decode();loaded[k]=img}))
+ if(id!==serial)return
+ images=loaded
+ const s=pixels(images.spec).data,w=pixels(images.weight).data
+ buffer=pixels(images.full);base=buffer.data.slice();delta=new Float32Array(s.length)
+ for(let i=0;i<s.length;i+=4)for(let c=0;c<3;c++)delta[i+c]=s[i+c]*w[i]/255
+ for(let k of ['spec','tran'])$('#'+k+' img').src=d[k]
+ $('#height').textContent=d.id
+ $('#count').textContent='View '+String(index+1).padStart(2,'0')+' / '+data.length
+ const buttons=$('.views').children;Array.from(buttons).forEach((b,i)=>b.classList.toggle('active',i===index))
+ if(innerWidth<=850)$('.views').scrollLeft=buttons[index].offsetLeft-$('.views').offsetLeft-60
+ draw()
+}
+data.forEach((d,i)=>{let b=document.createElement('button');b.title='View '+(i+1)+' · '+d.id;b.innerHTML='<img alt="'+b.title+'" src="'+d.thumb+'">';b.onclick=()=>select(i);$('.views').append(b)})
+function stop(){cancelAnimationFrame(animation);animation=0;$('#play').textContent='▶  Auto'}
+function show(k){stop();mode=k;draw()}
+for(let k in labels)$('#'+k).onclick=()=>show(mode===k?'mix':k)
+range.oninput=()=>show('mix')
+$('#reset').onclick=()=>{range.value=100;show('mix')}
+$('#prev').onclick=()=>select(index-1);$('#next').onclick=()=>select(index+1)
+$('#fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
+$('#help').onclick=()=>{stop();$('#info').showModal()}
+$('#play').onclick=()=>{
+ if(animation)return stop()
+ mode='mix';$('#play').textContent='Ⅱ  Pause'
+ const start=performance.now(),keys=[[0,+range.value],[2300,0],[3500,0],[7600,200],[8500,200],[10600,100]]
+ function tick(t){const elapsed=t-start;let j=keys.findIndex(([at])=>at>elapsed)
+ if(j<0){$('#reset').click();return}
+ if(j>0){const [a,x]=keys[j-1],[b,y]=keys[j];range.value=Math.round(x+(y-x)*(1-Math.cos(Math.PI*(elapsed-a)/(b-a)))/2);draw()}
+ animation=requestAnimationFrame(tick)}
+ animation=requestAnimationFrame(tick)
+}
+document.onkeydown=e=>{if($('#info').open||e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.target===range&&e.key.startsWith('Arrow'))return
+ const action={ArrowLeft:'prev',ArrowRight:'next',f:'fs',r:'reset',a:'play',1:'mix',2:'spec',3:'tran',4:'photo'}[e.key.length===1?e.key.toLowerCase():e.key]
+ if(action){e.preventDefault();if('1234'.includes(e.key))show(action);else $('#'+action).click()}}
+select(Math.min(16,data.length-1))
+</script></html>
