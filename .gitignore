@@ -16,7 +16,6 @@
 !/assets/00018-gt.png
 !/assets/00018-3dgs.png
 !/assets/00018-rt.png
-!/汇报材料/
 /scripts/*
 !/scripts/*.py
 !/scripts/*.sh
@@ -26,10 +25,9 @@
 !/docs/*.md
 /metrics/*
 !/metrics/*.json
-/汇报材料/*
-!/汇报材料/*.md
 
 # Private working trees and generated artifacts
+/汇报材料/
 /local/
 /work/
 /official/
