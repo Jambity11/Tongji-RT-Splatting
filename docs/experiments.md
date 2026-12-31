@@ -1,35 +1,60 @@
-# 实验口径与结果核对
+# Evaluation protocol
 
-[返回首页](../README.md) · [从头运行](reproduce.md)
+[Project overview](../README.md) · [Reproduction guide](reproduce.md)
 
-## 三组运行记录
+## What we evaluated
 
-| 文件前缀 | 输入 | 设置 | 测试 |
-|---|---|---|---|
-| van | 作者提供的 238 张 Van 视图 | RT-Splatting，分辨率参数 4，61,000 步 | 30 张整图，29 个有效掩码 |
-| showcase_rt | 同济玻璃展示柜，200 张 | RT-Splatting，分辨率参数 2，61,000 步，训练使用玻璃掩码 | 25 张 |
-| showcase_3dgs | 相同展示柜、相机和划分 | 标准 3DGS，分辨率参数 2，30,000 步，掩码仅用于评测 | 25 张 |
+We ran RT-Splatting on two scenes and trained standard 3D Gaussian Splatting (3DGS) on the Tongji scene for comparison. The file prefixes below identify the corresponding records in [metrics/](../metrics/). The resolution column gives the value of the training script’s `-r` argument.
 
-每组有一份 `*_results.json` 和一份 `*_per_view.json`，分别对应原始运行目录的汇总与逐视角结果。仓库保留上游的键名与数值。运行 `python scripts/report.py` 时只对已有数字求均值，重新计算图像指标则需要渲染图、真值图、掩码和上游的 `metrics.py`。
+| File prefix | Scene | Method | Resolution | Training steps | Test set |
+|---|---|---|---:|---:|---|
+| `van` | Van, 238 views from the authors | RT-Splatting | 4 | 61,000 | 30 views, 29 nonempty masks |
+| `showcase_rt` | Tongji display case, 200 views | RT-Splatting | 2 | 61,000 | 25 views, 25 nonempty masks |
+| `showcase_3dgs` | Same display case and cameras | Standard 3DGS | 2 | 30,000 | Same 25 views and masks |
 
-## 如何理解玻璃区域的分数
+Each run has a `*_results.json` summary and a `*_per_view.json` file. Both retain the original metric names and numerical values. Run `python scripts/report.py` from the repository root to recompute the means from the saved scores. Computing the metrics from pixels requires the rendered images, reference photographs, evaluation masks, and [the authors’ evaluation script](https://github.com/sjj118/RT-Splatting/blob/3f45b3cac4be04db9f3092234666b695991b268a/metrics.py).
 
-上游评估时将同一个二值掩码用于预测图和真值图。掩码外像素在两幅图里都变为零，随后对整张处理后的图计算指标。掩码 PSNR 的分母仍包含掩码外像素。比较时在相同视角、相同掩码和相同图像尺寸下对比两种方法。不要把掩码分数与整图分数的差当成模型增益。
+## How we compared the display-case renders
 
-- 展示柜按图像名排序，从第一个视角起每隔 8 个留一个测试视角。其余 175 张用于训练。基线流程核对相机顺序和测试真值图后使用 RT 的评测掩码。
-- 逐视角用 RT-Splatting 的掩码 PSNR 减去标准 3DGS 的数值，25 组均为正，均值约 1.8051 dB，汇报写约 1.8 dB。视角 `00011.png` 提高了 4.93 dB，属于最大增益案例。
-- 两组整图 SSIM 分别约为 0.8939 与 0.8945，部分整图指标非常接近。两个训练方案同时改变了训练步数、掩码监督和模型，单个模块的作用应参考作者的消融实验。
-- 第 7 页挡风玻璃的图片与约 0.23 dB 的门控消融差值来自原论文图 5 和表 3。第 9 页展示柜的结果来自本组实验。
-- 单独评测了 Van。论文中跨场景平均结果有不同的样本范围。
+We sorted the 200 images by filename and held out every eighth view, starting with the first. Both models used the remaining 175 views for training. The baseline script checks the camera order and verifies that the two runs have identical reference images before copying the RT-Splatting evaluation masks to the baseline run.
 
-## Van 的空掩码
+### What masked PSNR measures
 
-留出的 30 个视角中，原始输出 `00007.png` 的玻璃掩码为空。[固定版本的指标脚本](https://github.com/sjj118/RT-Splatting/blob/3f45b3cac4be04db9f3092234666b695991b268a/metrics.py) 跳过空掩码，但将剩余分数与完整文件名序列配对。因此逐图掩码键可能错位。保留原 JSON 便于核对，Van 的掩码指标仅取 29 个值求平均，定位具体视角时请从原图和非空掩码重新计算。展示柜的 25 张测试图都具有有效掩码。
+The evaluator applies the same binary glass mask to the render and its reference photo. It sets all pixels outside the mask to zero in both images, then computes metrics over the entire masked image. Those zeroed pixels still count toward the denominator of the mean squared error used for peak signal-to-noise ratio (PSNR).
 
-## 展示柜采集与参数
+For a fair comparison of the scores, keep the view, image size, and mask fixed. A smaller mask leaves more matching black pixels. This is why we compare masked scores **across methods for the same view** and report full-image scores separately.
 
-按低、中、高三条路径分别获得 71、63、66 张图。原实验注册了全部 200 张图，稀疏点 62,690 个，平均重投影误差 0.909 像素。去畸变后图像和掩码均为 1894 × 1065，原实验的掩码面积占比中位数约为 23.61%。
+### How we calculated the gain
 
-仅在训练视角中估计包围范围。原坐标系下中心约为 (2.322842, -0.504018, 4.228027)，半径约为 2.311792，坐标轴顺序为 0、2、1。重新运行 COLMAP 后坐标系可能改变，应按新位姿和掩码重新估计。
+For each held-out view, we subtracted the baseline’s masked PSNR from RT-Splatting’s masked PSNR. All 25 differences were positive. Their mean was **1.8051 dB**, which rounds to **1.81 dB**. We used the original per-view values before rounding.
 
-交互滑块使用导出的反射图和逐像素反射率近似调整合成图。0% 时仍保留衰减和散射的影响。演示用于观察分层结果，分层缺少独立的实拍真值。
+| Test image | 3DGS | RT-Splatting | Gain | Reason for inclusion |
+|---|---:|---:|---:|---|
+| `00011.png` | 27.43 dB | 32.36 dB | +4.93 dB | Largest gain |
+| `00018.png` | 34.56 dB | 36.10 dB | +1.54 dB | Median gain |
+
+The [README](../README.md) shows matching crops from these views. We computed the scores before cropping.
+
+### What the results support
+
+The display-case comparison covers two complete training configurations. RT-Splatting used masks during training and evaluation. Standard 3DGS used them only for evaluation. The runs also differed in training duration. Full-image SSIM was close, with a slight advantage for 3DGS (0.8945 versus 0.8939).
+
+To assess gradient gating in isolation, we referred to the authors’ [paper](https://arxiv.org/abs/2605.18263). Figure 5 shows the windshield example, and Table 3 reports a gain of about **0.23 dB** in masked PSNR across Sedan and Truck when the authors enabled gating. This is the ablation shown on slide 7. The **1.8 dB** figure on slide 9 comes from our own display-case comparison. We evaluated Van separately as a single scene.
+
+## Why Van has 29 masked scores
+
+The mask for `00007.png` is empty in our Van test output. The pinned evaluator skips empty masks when computing scores but pairs the resulting list with the full sequence of filenames. As a result, some per-view masked scores may have the wrong filename.
+
+We preserve the original JSON and average the 29 valid masked values. To inspect a particular Van view, recompute its score from the image pair and its nonempty mask. The full-image metrics cover all 30 views.
+
+## Campus capture and reconstruction
+
+We sampled three camera paths at different heights. The low, middle, and high passes yielded 71, 63, and 66 frames, respectively. COLMAP registered all 200 views and reconstructed 62,690 sparse points with a mean reprojection error of 0.909 pixels. The undistorted images and masks measured 1894 × 1065 pixels. The median mask covered 23.61% of the image.
+
+We estimated the scene bounds using the training views only. In the original COLMAP coordinate system, the sphere center was approximately `(2.322842, -0.504018, 4.228027)`, its radius was `2.311792`, and the axis order was `0, 2, 1`. A new COLMAP reconstruction can change the coordinate system. Recompute these values from the new poses and masks before training.
+
+## Interpreting the reflection slider
+
+The viewer adjusts the saved composite using the reflection image and the predicted reflectance at each pixel. At 100% it shows the original render. At 0% the effects of attenuation and scattering remain, so the result can differ from the raw transmission image.
+
+Our photographs show reflection and transmission together. We evaluated the final composite against those photos and inspected the individual layers visually. Independent measurements of layer accuracy would require separate reference images for reflection and transmission.

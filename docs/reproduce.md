@@ -1,10 +1,14 @@
-# 从头复现 RT-Splatting
+# Reproducing RT-Splatting
 
-从项目根目录运行下面的命令。只想核对幻灯片上的数据时，在 Windows 或 Linux 上执行 `python scripts/report.py` 即可。以下完整训练流程面向 Linux GPU 服务器，采用原实验设置。每个区块最后都应检查输出，再进入下一步。
+[Project overview](../README.md) · [Evaluation protocol](experiments.md)
 
-## 1. 准备环境
+Run the commands from the repository root. To check the reported numbers on Windows or Linux, run `python scripts/report.py` with Python 3.10 or later. This uses the metric files included in the repository.
 
-本组使用单张 RTX 4090 24 GB、Python 3.10、PyTorch 2.0.1+cu118、torchvision 0.15.2+cu118、CUDA Toolkit 11.8。选择带 nvcc 的开发镜像，并准备 Git、curl、g++、FFmpeg 和 conda。建议把项目放在 Linux 实例的本地磁盘，在独立环境里操作。
+For training, follow the Linux GPU instructions below. Start with [the environment](#1-environment), then choose [Van](#2-van) or the [Tongji display case](#3-tongji-display-case). The authors provide Van separately. The campus experiment requires our local recordings or the prepared scene.
+
+## 1. Environment
+
+We used one NVIDIA RTX 4090 with 24 GB of VRAM, Python 3.10, PyTorch 2.0.1+cu118, torchvision 0.15.2+cu118, and CUDA Toolkit 11.8. Choose a development image that includes `nvcc`. Install Git, curl, g++, FFmpeg, and conda. We recommend using the server’s local disk and a dedicated Python environment.
 
 ~~~bash
 conda create -n tongji-rt python=3.10 -y
@@ -14,18 +18,22 @@ nvcc --version
 bash scripts/setup.sh rt
 ~~~
 
-脚本把上游下载到 `work/official`，编译 CUDA 扩展并准备评测权重。成功时输出 `Ready: rt`，安装清单保存在 `work/environment.txt`。已有匹配的专用镜像可直接运行安装脚本。第三方 Python 依赖沿用上游要求，部分版本会随安装时间变化。
+If your image already provides a compatible Python environment, activate it and start with the GPU and compiler checks. The setup script downloads RT-Splatting into `work/official`, compiles the CUDA extensions, and prepares the evaluation weights. Look for `Ready: rt` and the package list in `work/environment.txt`.
 
-| 组件 | 本次采用的版本 |
+The [setup script](../scripts/setup.sh) pins the following components. Some Python dependencies follow upstream version ranges and may change between installations.
+
+| Component | Version or revision |
 |---|---|
-| [RT-Splatting](https://github.com/sjj118/RT-Splatting) | 3f45b3cac4be04db9f3092234666b695991b268a |
-| [nvdiffrast](https://github.com/NVlabs/nvdiffrast) | 0.3.3，729261dc64c4241ea36efda84fbf532cc8b425b8 |
-| [pycolmap](https://github.com/colmap/colmap) | 3.12.6，CPU 稀疏重建 |
-| [SAM 2](https://github.com/facebookresearch/sam2) | 2b90b9f5ceec907a1c18123530e92e794ad901a4，SAM 2.1 Hiera Small |
-| [标准 3DGS](https://github.com/graphdeco-inria/gaussian-splatting) | 472689c0dc70417448fb451bf529ae532d32c095 |
-| [光栅器](https://github.com/graphdeco-inria/diff-gaussian-rasterization) / [GLM](https://github.com/g-truc/glm) | 59f5f77 / 5c46b9c，完整版本见安装脚本 |
+| [RT-Splatting](https://github.com/sjj118/RT-Splatting) | `3f45b3cac4be04db9f3092234666b695991b268a` |
+| [nvdiffrast](https://github.com/NVlabs/nvdiffrast) | 0.3.3 at `729261dc64c4241ea36efda84fbf532cc8b425b8` |
+| [pycolmap](https://github.com/colmap/colmap) | 3.12.6 for sparse reconstruction on the CPU |
+| [SAM 2](https://github.com/facebookresearch/sam2) | `2b90b9f5ceec907a1c18123530e92e794ad901a4` with SAM 2.1 Hiera Small |
+| [Standard 3DGS](https://github.com/graphdeco-inria/gaussian-splatting) | `472689c0dc70417448fb451bf529ae532d32c095` |
+| [Gaussian rasterizer](https://github.com/graphdeco-inria/diff-gaussian-rasterization) and [GLM](https://github.com/g-truc/glm) | `59f5f77` and `5c46b9c`, respectively. See the setup script for full revisions. |
 
-## 2. 官方 Van
+## 2. Van
+
+### Download the scene and train
 
 ~~~bash
 bash scripts/setup.sh van
@@ -34,15 +42,30 @@ python scripts/run.py van --run
 python scripts/report.py --van work/runs/van
 ~~~
 
-- 下载[作者自采场景压缩包](https://drive.google.com/drive/folders/1mmKcm1Fb5djX3B_PDKfC7XyfQ38_p5nl)约 1.28 GB，按原实验包的 SHA-256 校验，只解出 Van 的图片、稀疏重建和掩码。作者如果替换了压缩包，请先核对版本。网络受限时可先把原包传到 `work/cache/rt-splatting.zip`。
-- 试跑 1,000 步，完整训练 61,000 步。试跑和正式训练分别从头开始。Van 沿用固定版本 `eval.sh` 的分辨率、包围范围、坐标轴和初始化设置。
-- 去掉 `--run` 可以只打印命令。新运行目录必须为空且尚未创建。重跑用 `--output work/runs/van-v2`，后续命令也换成新目录。训练日志在运行目录的 `run.log`。
-- 长任务可在 tmux 会话中执行。保持服务器实例运行；关掉本地电脑前先从会话分离。
-- 检查 `test/ours_61000/renders/`、`gt/`、`vis/specular_*.png` 和 `vis/transmitted_*.png`。基于图像的真实评测由运行脚本调用上游 `metrics.py` 完成。
+The first command downloads the [authors’ scene archive](https://drive.google.com/drive/folders/1mmKcm1Fb5djX3B_PDKfC7XyfQ38_p5nl) (about 1.28 GB), checks its SHA-256 digest, and extracts the images, sparse reconstruction, and masks for Van. If the authors replace the archive, verify the dataset version before proceeding. On a server with limited network access, place the original archive at `work/cache/rt-splatting.zip` before running setup.
 
-### 已有本组离线缓存时
+The pilot runs for 1,000 steps. The full run starts from scratch and trains for 61,000 steps. Both use the resolution, scene bounds, axis order, and initialization settings from the pinned version of the authors’ `eval.sh`.
 
-可从本地私有目录 `local/Transfer/` 选取以下文件上传至服务器的 `work/cache/`。安装脚本会先找缓存，Python 包仍需能从软件源安装。
+- To preview commands, omit `--run` from a `scripts/run.py` invocation.
+- Each run creates a new output directory and writes `run.log` there. For a repeat run, pass a fresh path such as `--output work/runs/van-v2` and use that path in subsequent commands.
+- For long jobs, run the commands in a tmux session. Detach before disconnecting and keep the GPU instance running.
+
+### Inspect the outputs
+
+Under `work/runs/van/test/ours_61000/`, check the following files.
+
+| Path | Contents |
+|---|---|
+| `renders/` | Composite images for the held-out views |
+| `gt/` | Reference photographs |
+| `vis/specular_*.png` | Predicted reflections |
+| `vis/transmitted_*.png` | Predicted transmission |
+
+The full run calls the upstream `metrics.py` to score the rendered images. The reporting script checks the resulting JSON files. See [the note on the empty Van mask](experiments.md#why-van-has-29-masked-scores) when interpreting per-view results.
+
+### Optional local cache
+
+If you have access to the team’s local backup, copy the following files from `local/Transfer/` to `work/cache/` on the server before setup. The installer still needs access to a Python package index.
 
 ~~~text
 official.bundle
@@ -52,7 +75,7 @@ vgg.pth
 rt-splatting.zip
 ~~~
 
-如果只上传了已拆分的 `02-van.zip`，执行上面的 rt 安装后，用下面三行替代 `bash scripts/setup.sh van`，然后照常试跑和正式训练。
+If you have the smaller `02-van.zip` archive, complete the RT environment setup first. Replace the Van download command with the three commands below, then run the pilot and full training commands as usual.
 
 ~~~bash
 python -m zipfile -e work/cache/02-van.zip work/van-cache
@@ -60,21 +83,23 @@ ln -s "$PWD/work/van-cache/official/data/rt-splatting/van" work/van
 python scripts/check_scene.py work/van --csv work/van-split.csv
 ~~~
 
-## 3. 同济展示柜
+## 3. Tongji display case
 
-同济原片、图像、相机和模型保存在本地。这里提供两种入口。若使用自己的场景，请重新标注关键帧，并调整采样数量、图像尺寸、轨迹及相应检查。当前脚本对本组的三段视频和数据划分做了专门校验。
+The original videos, full image set, camera poses, and models are stored locally. Choose one of the two starting points below. To adapt this workflow to a different scene, annotate new keyframes and update the frame counts, image dimensions, camera paths, and split checks. The supplied scripts expect our three recordings and a specific 200-frame split.
 
-### 入口 A　直接用已处理的场景
+### Option A. Start with the prepared scene
 
-把本地的 `local/Results/showcase-full-20261226-195854/scene/` 复制到服务器 `work/Showcase/scene/`，确保图片、掩码和稀疏点文件在同一个场景目录下。跳到下方的“训练展示柜”。
+Copy the contents of `local/Results/showcase-full-20261226-195854/scene/` to `work/Showcase/scene/` on the server. Keep the images, masks, and sparse reconstruction together. Set the scene path and proceed to [training](#train-on-the-display-case).
 
 ~~~bash
 SCENE="$PWD/work/Showcase/scene"
 ~~~
 
-### 入口 B　从三段原片重建相机和掩码
+### Option B. Start with the recordings
 
-把本组的 `middle.mp4`、`up.mp4`、`down.mp4` 放在服务器的 `work/videos/`。其中 middle 是平拍，up 是高机位，down 是低机位。额外的 move 视频未参与训练。
+Place the three recordings in `work/videos/`. We used `middle.mp4` for the middle pass, `up.mp4` for the high pass, and `down.mp4` for the low pass. We left the additional `move.mp4` recording out of training.
+
+**Extract frames and recover camera poses.** The first command samples three frames per second. The next two install pycolmap and run sparse reconstruction.
 
 ~~~bash
 python scripts/frames.py work/videos
@@ -82,16 +107,18 @@ bash scripts/setup.sh sfm
 bash scripts/showcase.sh sfm
 ~~~
 
-也可以把已抽帧的 `local/Transfer/Showcase-1080p.zip` 放到服务器根目录下的项目文件夹，用 `python -m zipfile -e Showcase-1080p.zip work` 替代抽帧。预期在 `work/Showcase/input/` 得到 200 张 1920 × 1080 的 JPG。重建完成后查看输出的 `SFM_DONE`、`summary.txt` 和 `trajectory.png`。
+If you already have `local/Transfer/Showcase-1080p.zip`, copy it to the repository root on the server. Replace the first command with `python -m zipfile -e Showcase-1080p.zip work`.
 
-SAM 2 使用单独的虚拟环境，保留主环境的 PyTorch 2.0.1。跟踪从原始抽帧图开始。九个手工多边形在 `scripts/seeds.json`，坐标对应 1920 × 1080 原图。每条路径以中间关键帧为起点向前、向后传播。
+Expect 200 JPEGs at 1920 × 1080 pixels in `work/Showcase/input/`. When reconstruction finishes, look for `SFM_DONE` and inspect `summary.txt` and `trajectory.png` in the reconstruction directory.
+
+**Track the glass with SAM 2.** The setup script creates a separate virtual environment for SAM 2 so the main environment can keep PyTorch 2.0.1. The nine polygons in [seeds.json](../scripts/seeds.json) use the original 1920 × 1080 frame coordinates. For each pass, tracking starts at the middle annotated keyframe and propagates in both directions.
 
 ~~~bash
 bash scripts/setup.sh sam
 bash scripts/showcase.sh track
 ~~~
 
-如果只有一组输出，可按下面的命令选定目录；存在多次实验时，把 SFM 和 TRACK 分别设成对应的实际目录。
+**Review the masks.** The following commands select the most recent reconstruction and tracking directories. If you have multiple runs, set `SFM` and `TRACK` to a matching pair.
 
 ~~~bash
 SFM=$(ls -dt work/Showcase/sfm-* | head -n 1)
@@ -99,34 +126,34 @@ TRACK=$(ls -dt work/Showcase/tracking-* | head -n 1)
 bash scripts/showcase.sh review "$SFM" "$TRACK"
 ~~~
 
-检查 `$SFM/review-*/` 下的叠色预览与 `coverage.csv`。这一步已将掩码映射到去畸变图像坐标。留意边框、柜内物品和相邻帧面积跳变。确认覆盖正确后再执行以下命令。
+The review step maps masks into the coordinate system of the undistorted images. Inspect the overlays and `coverage.csv` under `$SFM/review-*/`. Check the glass edges, objects inside the case, and any sudden changes in mask area between frames. Once the masks align with the glass, copy them into the scene directory.
 
 ~~~bash
 bash scripts/showcase.sh accept "$SFM" "$TRACK"
 SCENE="$PWD/$SFM/scene"
 ~~~
 
-### 训练展示柜
+### Train on the display case
 
-SCENE 应指向含 `images/`、`sparse/0/`、`transparent_masks/` 的目录。若重新打开终端，先重新设置该变量。相机模型与掩码均按去畸变后的图片核对。
+The directory named by `SCENE` should contain `images/`, `sparse/0/`, and `transparent_masks/`. Set `SCENE` again if you open a new terminal. Check the camera models, image dimensions, and masks before estimating the scene bounds.
 
 ~~~bash
 python scripts/check_scene.py "$SCENE" --csv work/showcase-split.csv
 python scripts/scope.py --scene "$SCENE"
 ~~~
 
-预期为 200 个注册视角，175 个训练、25 个测试。查看 `work/scope/scope-preview.jpg`，确认估计球体的投影覆盖了玻璃区域。范围估计仅使用训练视角。移动场景目录或重新运行 COLMAP 后应重新估计。
+The original reconstruction registered all 200 views, with 175 for training and 25 for testing. Check that the projected sphere in `work/scope/scope-preview.jpg` covers the glass. The script estimates the bounds from training views only. Run it again after moving the scene directory or rerunning COLMAP.
 
 ~~~bash
 python scripts/run.py showcase --scene "$SCENE" --pilot --run
 python scripts/run.py showcase --scene "$SCENE" --run
 ~~~
 
-试跑 1,500 步，检查 25 张测试渲染。完整运行在第 15,000、30,000、45,000 和 61,000 步保存模型。保留整个运行目录，尤其是 `cfg_args`、`cameras.json` 和最终迭代目录里的 `point_cloud.ply`、`light_mlp.pt`、`dir_encoding.pt`。
+Inspect all 25 test renders after the 1,500-step pilot. The full run saves the model at steps 15,000, 30,000, 45,000, and 61,000. Keep the full run directory, especially `cfg_args`, `cameras.json`, and the final iteration’s `point_cloud.ply`, `light_mlp.pt`, and `dir_encoding.pt`.
 
-## 4. 标准 3DGS 对照
+## 4. 3DGS baseline
 
-在同一个 RT 环境里使用单独编译的基线光栅器。先跑完展示柜的 RT 完整训练。
+Complete the full RT-Splatting run on the display case first. Use the same Python environment and scene for standard 3DGS. The setup script builds the baseline rasterizer separately.
 
 ~~~bash
 bash scripts/setup.sh baseline
@@ -134,22 +161,24 @@ python scripts/run.py baseline --scene "$SCENE" --run
 python scripts/report.py --rt work/runs/showcase --baseline work/runs/baseline
 ~~~
 
-基线运行 30,000 步。脚本会核对两个模型的相机顺序及测试真值图，再复制同一套测试掩码，用 RT-Splatting 的指标代码评测。RT 运行路径有变化时加 `--reference 新路径`。详见[实验口径](experiments.md)。
+The baseline trains for 30,000 steps. The script checks camera order and reference images, copies the same test masks, and scores the renders with RT-Splatting’s evaluation code. If your RT-Splatting run uses a different output directory, pass `--reference path/to/rt-run` to the baseline command and update the `--rt` path in the report command. See the [evaluation protocol](experiments.md).
 
-## 5. 可视化
+## 5. Visualization
 
-### 离线滑块
+### Offline reflection viewer
 
-生成器只依赖 Pillow。可将完整测试图目录传回本机，按下面的命令生成自包含 HTML，再用浏览器打开。输出文件须为新文件。页面支持切换测试视角、原图、合成、反射和透射。
+The viewer generator requires Pillow. Copy the full test output to your computer, keeping the `test/ours_61000/` directory structure under each run. Run either command below and open the resulting HTML file in a browser. Choose a new output filename each time.
 
 ~~~bash
 python scripts/viewer.py work/runs/showcase work/Showcase.html
 python scripts/viewer.py work/runs/van work/Van.html
 ~~~
 
-### 新视角漫游
+The self-contained viewer lets you switch between test views, compare the composite with the original photo, inspect the two predicted layers, and adjust the strength of the reflection.
 
-在装有 RT 扩展的 Linux GPU 机器上执行。加载自己训练或确认来源的模型。脚本按原场景的相机序列插值，输出 `Composite.mp4`、`Reflection.mp4`、`Transmission.mp4` 和相机路径。可用 FFmpeg 将三路视频横向拼接。
+### Novel-view flythroughs
+
+Use the Linux GPU environment with the RT-Splatting extensions installed. Load a checkpoint you trained or obtained from a trusted source. The script interpolates camera poses for the selected scene and exports the camera path and three videos. The FFmpeg command places the composite, reflection, and transmission side by side.
 
 ~~~bash
 python scripts/tour.py showcase work/runs/showcase work/tour-showcase
@@ -158,25 +187,25 @@ D=work/tour-showcase
 ffmpeg -n -i "$D/Composite.mp4" -i "$D/Reflection.mp4" -i "$D/Transmission.mp4" -filter_complex "hstack=inputs=3" -c:v libx264 -pix_fmt yuv420p "$D/three-layers.mp4"
 ~~~
 
-### 展示柜重建过程短片
+### Reconstruction video
 
-需要 FFmpeg、Pillow、NumPy 和 Linux 的 DejaVu Sans 字体，或 Windows 的 Segoe UI。输入是展示柜场景、训练结果、平拍原片和合成漫游视频。预览和正式导出各使用一个新目录。
+Install FFmpeg, Pillow, NumPy, and either DejaVu Sans on Linux or Segoe UI on Windows. Supply the prepared scene, the training run, the original middle recording, and the composite flythrough. Choose separate, unused directories for the preview and the final export.
 
 ~~~bash
 python scripts/process.py "$SCENE" work/runs/showcase work/videos/middle.mp4 work/tour-showcase/Composite.mp4 work/process-preview --preview
 python scripts/process.py "$SCENE" work/runs/showcase work/videos/middle.mp4 work/tour-showcase/Composite.mp4 work/process
 ~~~
 
-该脚本按本组 200 帧的顺序生成 25 秒短片，拼图取自去畸变后的场景图片。课堂成片还包含单独排版的片头、标题与滑块录屏。原视频和最终课件保留在本地。
+The script builds a 25-second video using our 200-frame sequence. It assembles the montage from undistorted images. The classroom presentation also includes custom titles and a recording of the slider demo. We keep the original videos and slide deck locally.
 
-## 6. 首页图表与动图
+## 6. README figures
 
-用仓库自带的 JSON 重新生成 25 个测试视角的掩码 PSNR 增益图，只需运行 `python scripts/figures.py`。输出位于 `work/figures/gains.svg`。
+**Chart.** Run `python scripts/figures.py` to recreate the gain chart from the tracked JSON files. This requires only the Python standard library and writes `work/figures/gains.svg`.
 
-如已训练展示柜的两组模型，安装 FFmpeg 后可按相同坐标裁出视角 11 和 18 的六张图片。脚本使用原实验 947 × 532 的测试输出，裁图仅用于展示。
+**Image comparisons.** After training both models, install FFmpeg and run the command below to extract six matching crops from views 11 and 18. The crop coordinates assume the original 947 × 532 test renders. We use these crops for display only.
 
 ~~~bash
 python scripts/figures.py --rt work/runs/showcase/test/ours_61000 --baseline work/runs/baseline/test/ours_30000/renders
 ~~~
 
-动图使用本组已排版的 20 秒漫游成片。用 `python scripts/figures.py --video path/to/Showcase-Flythrough.mp4` 截取第 2.5 至 14.5 秒，以两倍速、每秒 11 帧导出 832 × 468 的循环 GIF。可传入自己剪辑的同尺寸比例视频。
+**Animation.** The README uses a 20-second, three-panel flythrough prepared for the presentation. Run `python scripts/figures.py --video path/to/Showcase-Flythrough.mp4` to extract seconds 2.5 through 14.5 and export an 832 × 468 looping GIF at twice the original speed and 11 frames per second. You can also supply your own edited video with the same aspect ratio.
